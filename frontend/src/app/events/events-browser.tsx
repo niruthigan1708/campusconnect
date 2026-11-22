@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Navbar } from "@/components/navbar";
 import { EventCard, getCategoryConfig } from "@/components/event-card";
 import { EmptyState } from "@/components/empty-state";
@@ -16,8 +17,9 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { eventsApi } from "@/lib/api";
-import { EventCategory, EventResponse, EVENT_CATEGORIES } from "@/lib/types";
+import { EventCategory, EventResponse, EVENT_CATEGORIES, PageResponse } from "@/lib/types";
 import { humanize } from "@/lib/format";
+import { EventFilters, EventOrder, parseEventFilters, toEventFiltersQuery } from "@/lib/event-filters";
 import {
   CalendarSearch,
   SearchX,
@@ -27,61 +29,101 @@ import {
   Layers,
 } from "lucide-react";
 
-export default function EventsPage() {
-  const [events, setEvents] = useState<EventResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<EventCategory | "ALL">("ALL");
-  const [sortBy, setSortBy] = useState<"date_asc" | "date_desc" | "spots">("date_asc");
-  const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
+const SEARCH_DEBOUNCE_MS = 300;
+
+/** The response together with the query it answers, so stale responses are never shown. */
+type LoadResult =
+  | { query: string; data: PageResponse<EventResponse>; error?: undefined }
+  | { query: string; error: string; data?: undefined };
+
+/**
+ * Public event browser. Search, category, order and page live in the URL
+ * (/events?q=…&category=…&order=…&page=…), so refreshing, the back button and
+ * shared links all keep the same view. Sorting is done by the API across all
+ * events, not within the current page.
+ */
+export function EventsBrowser() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const filters = parseEventFilters(searchParams);
+  const { search, category, order, page } = filters;
+  const query = toEventFiltersQuery(filters);
+
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const isLoading = result?.query !== query;
+  const events = result?.data?.content ?? [];
+  const totalPages = result?.data?.totalPages ?? 0;
+  const totalElements = result?.data?.totalElements ?? 0;
+  const error = isLoading ? undefined : result?.error;
+
+  // The text box updates immediately; the URL (and the request) follows after a pause.
+  const [searchInput, setSearchInput] = useState(search);
+  const [syncedSearch, setSyncedSearch] = useState(search);
+  if (search !== syncedSearch) {
+    // URL changed from outside the text box (back button, link): show it.
+    setSyncedSearch(search);
+    if (searchInput.trim() !== search) setSearchInput(search);
+  }
+
+  function navigate(next: EventFilters, mode: "push" | "replace") {
+    const href = `${pathname}${toEventFiltersQuery(next)}`;
+    if (mode === "push") router.push(href);
+    else router.replace(href, { scroll: false });
+  }
 
   useEffect(() => {
+    if (searchInput.trim() === search) return;
     const timeout = setTimeout(() => {
-      setIsLoading(true);
-      setError(null);
-      eventsApi
-        .listApproved({
-          search: search || undefined,
-          category: category === "ALL" ? undefined : category,
-          page,
-        })
-        .then((data) => {
-          setEvents(data.content);
-          setTotalPages(data.totalPages);
-          setTotalElements(data.totalElements);
-        })
-        .catch(() => setError("Couldn't load events. Please check if the backend server is running."))
-        .finally(() => setIsLoading(false));
-    }, 250);
-
+      router.replace(`${pathname}${toEventFiltersQuery({ search: searchInput, category, order, page: 0 })}`, {
+        scroll: false,
+      });
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
-  }, [search, category, page]);
+  }, [searchInput, search, category, order, pathname, router]);
+
+  useEffect(() => {
+    let cancelled = false;
+    eventsApi
+      .listApproved({
+        search: search || undefined,
+        category: category === "ALL" ? undefined : category,
+        order,
+        page,
+      })
+      .then((data) => {
+        if (cancelled) return;
+        // A stale link can point past the last page (e.g. after events were removed).
+        if (data.totalPages > 0 && page >= data.totalPages) {
+          router.replace(
+            `${pathname}${toEventFiltersQuery({ search, category, order, page: data.totalPages - 1 })}`,
+            { scroll: false },
+          );
+          return;
+        }
+        setResult({ query, data });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResult({ query, error: "Couldn't load events. Please check if the backend server is running." });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [query, search, category, order, page, pathname, router]);
 
   function handleCategoryChange(value: EventCategory | "ALL") {
-    setCategory(value);
-    setPage(0);
+    navigate({ ...filters, category: value, page: 0 }, "replace");
   }
 
-  function handleSearchChange(value: string) {
-    setSearch(value);
-    setPage(0);
+  function handleOrderChange(value: EventOrder) {
+    navigate({ ...filters, order: value, page: 0 }, "replace");
   }
 
-  // Sorted events
-  const processedEvents = useMemo(() => {
-    const list = [...events];
-    if (sortBy === "date_asc") {
-      list.sort((a, b) => a.eventDate.localeCompare(b.eventDate) || a.startTime.localeCompare(b.startTime));
-    } else if (sortBy === "date_desc") {
-      list.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || b.startTime.localeCompare(a.startTime));
-    } else if (sortBy === "spots") {
-      list.sort((a, b) => b.availableSpots - a.availableSpots);
-    }
-    return list;
-  }, [events, sortBy]);
+  function handlePageChange(nextPage: number) {
+    navigate({ ...filters, page: nextPage }, "push");
+  }
 
   return (
     <div className="flex min-h-full flex-col">
@@ -104,15 +146,14 @@ export default function EventsPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+            <Select value={order} onValueChange={(v) => handleOrderChange(v as EventOrder)}>
               <SelectTrigger className="w-48 bg-card border-border/70 text-xs">
                 <SlidersHorizontal className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                 <SelectValue placeholder="Sort events" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="date_asc">Earliest Date First</SelectItem>
-                <SelectItem value="date_desc">Latest Date First</SelectItem>
-                <SelectItem value="spots">Most Spots Available</SelectItem>
+                <SelectItem value="DATE_ASC">Earliest Date First</SelectItem>
+                <SelectItem value="DATE_DESC">Latest Date First</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -124,8 +165,8 @@ export default function EventsPage() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search by event title, club name, or location..."
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               className="pl-10 h-11 bg-card/80 border-border/70 text-sm shadow-sm"
             />
           </div>
@@ -188,7 +229,7 @@ export default function EventsPage() {
             title="Connection Issue"
             description={error}
           />
-        ) : processedEvents.length === 0 ? (
+        ) : events.length === 0 ? (
           <EmptyState
             icon={CalendarSearch}
             title="No events found"
@@ -201,10 +242,10 @@ export default function EventsPage() {
         ) : (
           <div>
             <div className="mb-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Showing {processedEvents.length} of {totalElements} event{totalElements === 1 ? "" : "s"}
+              Showing {events.length} of {totalElements} event{totalElements === 1 ? "" : "s"}
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {processedEvents.map((event) => (
+              {events.map((event) => (
                 <EventCard key={event.id} event={event} />
               ))}
             </div>
@@ -213,7 +254,7 @@ export default function EventsPage() {
                 page={page}
                 totalPages={totalPages}
                 totalElements={totalElements}
-                onPageChange={setPage}
+                onPageChange={handlePageChange}
               />
             </div>
           </div>

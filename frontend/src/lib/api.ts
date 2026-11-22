@@ -162,10 +162,17 @@ export interface EventRequestPayload {
 }
 
 export const eventsApi = {
-  listApproved: (params?: { category?: EventCategory; search?: string; page?: number; size?: number }) => {
+  listApproved: (params?: {
+    category?: EventCategory;
+    search?: string;
+    order?: "DATE_ASC" | "DATE_DESC";
+    page?: number;
+    size?: number;
+  }) => {
     const query = new URLSearchParams();
     if (params?.category) query.set("category", params.category);
     if (params?.search) query.set("search", params.search);
+    if (params?.order) query.set("order", params.order);
     query.set("page", String(params?.page ?? 0));
     query.set("size", String(params?.size ?? 12));
     return apiFetch<PageResponse<EventResponse>>(`/api/events?${query}`);
