@@ -1,6 +1,7 @@
 package com.campusconnect.service;
 
 import com.campusconnect.IntegrationTest;
+import com.campusconnect.dto.event.EventOrder;
 import com.campusconnect.entity.*;
 import com.campusconnect.repository.ClubRepository;
 import com.campusconnect.repository.EventRepository;
@@ -119,7 +120,7 @@ class QueryCountIntegrationTest {
     @Test
     void publicEventListingPage() {
         long statements = statementsFor("publicEventListingPage", () ->
-                assertThat(eventService.listApprovedEvents(null, null, PageRequest.of(0, 12)).getContent()).hasSize(9));
+                assertThat(eventService.listApprovedEvents(null, null, EventOrder.DATE_ASC, PageRequest.of(0, 12)).getContent()).hasSize(9));
         assertThat(statements).isLessThanOrEqualTo(3); // page + count + registration counts
     }
 
