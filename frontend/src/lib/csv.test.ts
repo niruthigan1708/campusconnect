@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { exportRegistrationsToCsv } from "./csv";
 import { RegistrationResponse } from "./types";
 
@@ -16,12 +16,12 @@ function makeRegistration(overrides: Partial<RegistrationResponse> = {}): Regist
 }
 
 describe("exportRegistrationsToCsv", () => {
-  let createObjectURL: ReturnType<typeof vi.fn>;
-  let revokeObjectURL: ReturnType<typeof vi.fn>;
+  let createObjectURL: Mock<typeof URL.createObjectURL>;
+  let revokeObjectURL: Mock<typeof URL.revokeObjectURL>;
 
   beforeEach(() => {
-    createObjectURL = vi.fn(() => "blob:mock-url");
-    revokeObjectURL = vi.fn();
+    createObjectURL = vi.fn<typeof URL.createObjectURL>(() => "blob:mock-url");
+    revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
   });
