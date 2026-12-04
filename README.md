@@ -192,7 +192,7 @@ cd frontend && npm run test:coverage  # the same, plus the coverage check
 
 | Part | Measured | Floor | Report |
 |---|---|---|---|
-| Backend | all of `src/main` (JaCoCo) | 50% lines, 60% branches | `backend/target/site/jacoco/index.html` |
+| Backend | all of `src/main` (JaCoCo) | 75% lines, 70% branches | `backend/target/site/jacoco/index.html` |
 | Frontend | `src/lib` only (V8) | 45% lines, 80% branches | `frontend/coverage/index.html` |
 
 The floors sit a little under today's numbers, so they stop coverage from
