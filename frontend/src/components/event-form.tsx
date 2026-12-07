@@ -20,7 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { eventSchema, EventFormValues } from "@/lib/validation";
+import { eventSchema, EventFormInput, EventFormValues } from "@/lib/validation";
 import { EVENT_CATEGORIES } from "@/lib/types";
 import { humanize } from "@/lib/format";
 import { Loader2 } from "lucide-react";
@@ -34,7 +34,9 @@ export function EventForm({
   onSubmit: (values: EventFormValues) => Promise<void>;
   submitLabel: string;
 }) {
-  const form = useForm<EventFormValues>({
+  // Input and output types differ because `capacity` is coerced to a number;
+  // handleSubmit receives the validated output.
+  const form = useForm<EventFormInput, unknown, EventFormValues>({
     resolver: zodResolver(eventSchema),
     defaultValues: {
       title: "",
