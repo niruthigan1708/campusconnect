@@ -182,9 +182,24 @@ you can exercise every status without manually creating them.
 ## Testing
 
 ```
-cd backend && ./mvnw test      # unit + integration tests (needs Docker running)
-cd frontend && npm test        # Vitest unit tests
+cd backend && ./mvnw test             # unit + integration tests (needs Docker running)
+cd backend && ./mvnw verify           # the same, plus the JaCoCo coverage check
+cd frontend && npm test               # Vitest unit tests
+cd frontend && npm run test:coverage  # the same, plus the coverage check
 ```
+
+**Coverage floors.** CI fails if coverage drops below a floor:
+
+| Part | Measured | Floor | Report |
+|---|---|---|---|
+| Backend | all of `src/main` (JaCoCo) | 75% lines, 70% branches | `backend/target/site/jacoco/index.html` |
+| Frontend | `src/lib` only (V8) | 45% lines, 80% branches | `frontend/coverage/index.html` |
+
+The floors sit a little under today's numbers, so they stop coverage from
+sliding without blocking normal work. Raise them as tests are added; never
+lower one to get a PR through. The frontend's components and pages have no
+tests yet, so they are left out of the measurement for now. CI attaches both
+HTML reports to every run as artifacts.
 
 Backend tests come in two kinds:
 
@@ -203,6 +218,24 @@ Backend tests come in two kinds:
 Docker Desktop (or another Docker engine) must be running for the
 integration tests; the first run pulls the `postgres:16-alpine` image. CI
 runs everything on every push/PR via GitHub Actions.
+
+---
+
+## Contributing workflow
+
+The project follows GitHub Flow, with `Initial` as the main branch:
+
+1. Branch from the latest `Initial`, one topic per branch, named after the
+   change type: `feat/...`, `fix/...`, `test/...`, `chore/...`, `docs/...`.
+2. Commit in small steps using [Conventional Commits](https://www.conventionalcommits.org/),
+   e.g. `fix(backend): reject capacity below current registrations`.
+3. Push and open a PR against `Initial`. The template asks what changed, why,
+   and how it was tested.
+4. Merge with **Squash and merge** once CI is green. The PR title becomes the
+   single commit on `Initial`, so the `PR title` check requires it to be a
+   Conventional Commit too.
+
+`Initial` is protected: changes land only through a PR whose CI checks pass.
 
 ---
 

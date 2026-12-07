@@ -1,0 +1,37 @@
+name: PR title
+
+# PRs are squash-merged, so the PR title becomes the commit message on
+# Initial. This check keeps that history in Conventional Commits form,
+# e.g. "feat(frontend): keep event filters in the URL".
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  conventional-title:
+    name: Conventional Commit title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            test
+            docs
+            build
+            ci
+            chore
+            revert
+          requireScope: false
+          # The subject starts lower-case: "fix: reject ...", not "fix: Reject ...".
+          subjectPattern: ^(?![A-Z]).+$
+          subjectPatternError: |
+            The subject "{subject}" should start with a lower-case letter.

@@ -26,10 +26,26 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # Tests use the in-memory H2 profile in src/test/resources, so no
-      # database or secrets are needed here.
-      - name: Run tests
+      # Unit tests use H2; the *IntegrationTest classes start PostgreSQL with
+      # Testcontainers on the runner's Docker. No secrets are needed.
+      # `verify` also runs the JaCoCo coverage check (floors in pom.xml).
+      - name: Run tests and check coverage
         run: ./mvnw -B verify
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          csv=target/site/jacoco/jacoco.csv
+          [ -f "$csv" ] || exit 0
+          awk -F, 'NR>1{li+=$8;lc+=$9;bm+=$6;bc+=$7} END{printf "### Backend coverage\n\nLines: %.1f%%  \nBranches: %.1f%%\n",100*lc/(li+lc),100*bc/(bm+bc)}' "$csv" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/target/site/jacoco/
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend (lint, test & build)
@@ -50,5 +66,14 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      # Runs the unit tests and fails below the floors in vitest.config.ts.
+      - run: npm run test:coverage
       - run: npm run build
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          if-no-files-found: ignore
