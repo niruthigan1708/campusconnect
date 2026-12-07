@@ -1,6 +1,7 @@
 package com.campusconnect.service;
 
 import com.campusconnect.dto.common.PageResponse;
+import com.campusconnect.dto.event.EventOrder;
 import com.campusconnect.dto.event.EventRequest;
 import com.campusconnect.dto.event.EventResponse;
 import com.campusconnect.entity.Club;
@@ -19,7 +20,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +39,8 @@ public class EventService {
     private final FileStorageService fileStorageService;
     private final EventMapper eventMapper;
 
-    public PageResponse<EventResponse> listApprovedEvents(EventCategory category, String search, Pageable pageable) {
+    public PageResponse<EventResponse> listApprovedEvents(EventCategory category, String search, EventOrder order,
+                                                          Pageable pageable) {
         Specification<Event> spec = EventSpecifications.hasStatus(EventStatus.APPROVED);
         if (category != null) {
             spec = spec.and(EventSpecifications.hasCategory(category));
@@ -47,9 +48,9 @@ public class EventService {
         if (search != null && !search.isBlank()) {
             spec = spec.and(EventSpecifications.matchesKeyword(search));
         }
-        Sort sort = Sort.by(Sort.Direction.ASC, "eventDate", "startTime");
+        // Any client-supplied ?sort= is ignored: only the whitelisted orders are allowed.
         Pageable sortedPageable = org.springframework.data.domain.PageRequest.of(
-                pageable.getPageNumber(), pageable.getPageSize(), sort);
+                pageable.getPageNumber(), pageable.getPageSize(), order.toSort());
         Page<Event> events = eventRepository.findAll(spec, sortedPageable);
         return PageResponse.from(events, eventMapper.toResponses(events.getContent()));
     }

@@ -2,6 +2,7 @@ package com.campusconnect.controller;
 
 import com.campusconnect.dto.common.PageResponse;
 import com.campusconnect.dto.event.EventRejectRequest;
+import com.campusconnect.dto.event.EventOrder;
 import com.campusconnect.dto.event.EventRequest;
 import com.campusconnect.dto.event.EventResponse;
 import com.campusconnect.dto.registration.RegistrationResponse;
@@ -35,13 +36,15 @@ public class EventController {
     private final RegistrationService registrationService;
 
     @GetMapping
-    @Operation(summary = "List all approved upcoming events with optional category and search filter")
+    @Operation(summary = "List all approved upcoming events with optional category and search filter, "
+            + "ordered by date (order=DATE_ASC, the default, or DATE_DESC)")
     public PageResponse<EventResponse> listApprovedEvents(
             @RequestParam(required = false) EventCategory category,
             @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "DATE_ASC") EventOrder order,
             @PageableDefault(size = 12) Pageable pageable
     ) {
-        return eventService.listApprovedEvents(category, search, pageable);
+        return eventService.listApprovedEvents(category, search, order, pageable);
     }
 
     @GetMapping("/my")
