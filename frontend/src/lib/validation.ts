@@ -55,7 +55,12 @@ export const eventSchema = z
     startTime: z.string().min(1, "Start time is required"),
     endTime: z.string().min(1, "End time is required"),
     location: z.string().min(2, "Location is required"),
-    capacity: z.coerce.number().int().positive("Capacity must be a positive number"),
+    // The number input gives a string; coerce it, and type the accepted input
+    // so the form field is not `unknown`.
+    capacity: z.coerce
+      .number<string | number>()
+      .int("Capacity must be a whole number")
+      .positive("Capacity must be a positive number"),
     category: z.enum(EVENT_CATEGORIES as [string, ...string[]]),
   })
   .refine((data) => data.startTime < data.endTime, {
@@ -67,6 +72,10 @@ export const eventSchema = z
     path: ["eventDate"],
   });
 export type EventFormValues = z.infer<typeof eventSchema>;
+// What the form holds before validation. It differs from EventFormValues
+// because `capacity` is coerced: the input is a string or a number, and only
+// the validated output is guaranteed to be a number.
+export type EventFormInput = z.input<typeof eventSchema>;
 
 export const clubSchema = z.object({
   name: z.string().min(2, "Club name must be at least 2 characters").max(100, "Club name must not exceed 100 characters"),

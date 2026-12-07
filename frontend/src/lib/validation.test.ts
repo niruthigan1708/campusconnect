@@ -124,6 +124,14 @@ describe("eventSchema", () => {
     expect(eventSchema.safeParse({ ...validEvent, capacity: "10" }).success).toBe(true);
     expect(eventSchema.safeParse({ ...validEvent, capacity: 0 }).success).toBe(false);
   });
+
+  it("rejects a fractional capacity with a readable message", () => {
+    const result = eventSchema.safeParse({ ...validEvent, capacity: "2.5" });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].message).toBe("Capacity must be a whole number");
+    }
+  });
 });
 
 describe("clubSchema", () => {
